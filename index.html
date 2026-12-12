@@ -2,6 +2,8 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
+  <script src="jazyk-en.js?v=7530747"></script>
+  <script src="jazyk.js?v=c8a0e71"></script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Barbershop Kotva – holičství v Ostravě</title>
@@ -834,9 +836,12 @@ input:focus,textarea:focus{outline:none;border-color:var(--kotva);box-shadow:0 0
   var daysEl = document.getElementById('days');
   var slotsEl = document.getElementById('slots');
   var hint = document.getElementById('slot-hint');
-  var DOW = ['ne','po','út','st','čt','pá','so'];
-  var DOW_FULL = ['neděle','pondělí','úterý','středa','čtvrtek','pátek','sobota'];
-  var MON = ['ledna','února','března','dubna','května','června','července','srpna','září','října','listopadu','prosince'];
+  // anglicky podle přepínače (jazyk.js); dny a měsíce se berou až při vykreslení
+  function EN(){ return !!(window.jazyk && jazyk.lang === 'en'); }
+  function TT(cs, en){ return EN() ? en : cs; }
+  var DOW_CS = ['ne','po','út','st','čt','pá','so'], DOW_EN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  var DOWF_CS = ['neděle','pondělí','úterý','středa','čtvrtek','pátek','sobota'], DOWF_EN = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var MON_CS = ['ledna','února','března','dubna','května','června','července','srpna','září','října','listopadu','prosince'], MON_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   function pad(n){ return (n < 10 ? '0' : '') + n; }
   function isoOf(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
   function parseIso(s){ var p = s.split('-'); return new Date(+p[0], +p[1]-1, +p[2]); }
@@ -859,10 +864,10 @@ input:focus,textarea:focus{outline:none;border-color:var(--kotva);box-shadow:0 0
       var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
       var sl = slotsFor(d);
       var closed = sl.length === 0 || sl.every(function(s){ return s.past; });
-      var name = i === 0 ? 'dnes' : (i === 1 ? 'zítra' : DOW[d.getDay()]);
+      var name = i === 0 ? TT('dnes', 'today') : (i === 1 ? TT('zítra', 'tomorrow') : (EN() ? DOW_EN : DOW_CS)[d.getDay()]);
       html += '<label class="day"><input type="radio" name="den" value="' + isoOf(d) + '"' + (closed ? ' disabled' : '') + ' required>' +
-        '<span class="day-box"><span class="day-name">' + name + '</span><span class="day-date">' + d.getDate() + '.&nbsp;' + (d.getMonth()+1) + '.</span>' +
-        (closed ? '<span class="day-note">zavřeno</span>' : '') + '</span></label>';
+        '<span class="day-box"><span class="day-name">' + name + '</span><span class="day-date">' + (EN() ? d.getDate() + '/' + (d.getMonth()+1) : d.getDate() + '.&nbsp;' + (d.getMonth()+1) + '.') + '</span>' +
+        (closed ? '<span class="day-note">' + TT('zavřeno', 'closed') + '</span>' : '') + '</span></label>';
     }
     daysEl.innerHTML = html;
   }
@@ -880,8 +885,8 @@ input:focus,textarea:focus{outline:none;border-color:var(--kotva);box-shadow:0 0
     var d = val('den'), c = val('cas');
     if (!d) return null;
     var dt = parseIso(d.value);
-    var t = DOW_FULL[dt.getDay()] + ' ' + dt.getDate() + '.\u00a0' + MON[dt.getMonth()];
-    return c ? t + ' v\u00a0' + c.value : t;
+    var t = EN() ? DOWF_EN[dt.getDay()] + ' ' + dt.getDate() + ' ' + MON_EN[dt.getMonth()] : DOWF_CS[dt.getDay()] + ' ' + dt.getDate() + '.\u00a0' + MON_CS[dt.getMonth()];
+    return c ? t + TT(' v\u00a0', ' at ') + c.value : t;
   }
   function updateSummary(){
     var s = val('sluzba'), h = val('holic');
@@ -892,6 +897,13 @@ input:focus,textarea:focus{outline:none;border-color:var(--kotva);box-shadow:0 0
   }
 
   buildDays();
+  // po přepnutí jazyka znovu vykreslit dny (výběr zůstane) a souhrn
+  document.addEventListener('jazyk', function(){
+    var d = val('den'), c = val('cas'), dv = d && d.value, cv = c && c.value;
+    buildDays();
+    if (dv) { var r = form.querySelector('input[name="den"][value="' + dv + '"]'); if (r) { r.checked = true; renderSlots(dv); var rc = cv && form.querySelector('input[name="cas"][value="' + cv + '"]'); if (rc) rc.checked = true; } }
+    updateSummary();
+  });
   form.addEventListener('change', function(e){
     if (e.target.name === 'den') renderSlots(e.target.value);
     updateSummary();
@@ -901,21 +913,24 @@ input:focus,textarea:focus{outline:none;border-color:var(--kotva);box-shadow:0 0
     e.preventDefault();
     var err = document.getElementById('b-error');
     var missing = [];
-    if (!val('sluzba')) missing.push('službu');
-    if (!val('holic')) missing.push('holiče');
-    if (!val('den')) missing.push('den');
-    else if (!val('cas')) missing.push('čas');
+    if (!val('sluzba')) missing.push(TT('službu', 'a service'));
+    if (!val('holic')) missing.push(TT('holiče', 'a barber'));
+    if (!val('den')) missing.push(TT('den', 'a day'));
+    else if (!val('cas')) missing.push(TT('čas', 'a time'));
     if (missing.length) {
-      err.textContent = 'Ještě vyberte ' + missing.join(', ') + '.';
+      err.textContent = TT('Ještě vyberte ', 'Please also choose ') + missing.join(', ') + '.';
       err.hidden = false;
       return;
     }
     err.hidden = true;
     if (!form.checkValidity()) { form.reportValidity(); return; }
     var s = val('sluzba'), h = val('holic');
-    var who = h.value === 'Je mi to jedno' ? 'u\u00a0holiče, který bude mít volno' : 'u\u00a0' + (h.value === 'Tomáš Bednář' ? 'Tomáše Bednáře' : 'Filipa Ryby');
-    document.getElementById('done-text').textContent =
-      s.value + ' (' + s.dataset.price + '\u00a0Kč) ' + who + ', ' + terminText() + '. Těšíme se na vás na Nádražní 64.';
+    var who = EN() ? (h.value === 'Je mi to jedno' ? 'with whichever barber is free' : 'with ' + h.value)
+      : h.value === 'Je mi to jedno' ? 'u\u00a0holiče, který bude mít volno' : 'u\u00a0' + (h.value === 'Tomáš Bednář' ? 'Tomáše Bednáře' : 'Filipa Ryby');
+    var sluzba = EN() && window.jazyk.anglicky ? (jazyk.anglicky(s.value) || s.value) : s.value;
+    document.getElementById('done-text').textContent = EN()
+      ? sluzba + ' (CZK ' + s.dataset.price + ') ' + who + ', ' + terminText() + '. We look forward to seeing you at Nádražní 64.'
+      : s.value + ' (' + s.dataset.price + '\u00a0Kč) ' + who + ', ' + terminText() + '. Těšíme se na vás na Nádražní 64.';
     document.getElementById('book').hidden = true;
     var done = document.getElementById('book-done');
     done.hidden = false;
